@@ -1,7 +1,5 @@
 "use strict";
 
-const fs = require('fs/promises');
-const path = require("path");
 const { randomUUID } = require("crypto");
 
 const { AccountAccess } = require("../../common/account-access");
@@ -11,7 +9,7 @@ const { SettingsManager } = require("../../common/settings-manager");
 const mediaProcessor = require("../../common/handlers/mediaProcessor");
 const logger = require("../../logger-cache").LoggerCache.getLogger("Effects");
 const frontendCommunicator = require('../../common/frontend-communicator');
-const { wait } = require("../../utils");
+const { wait, getRandomFileInFolder } = require("../../utils");
 const { parseYoutubeId } = require("../../../shared/youtube-url-parser");
 const { resolveTwitchClipVideoUrl } = require("../../common/handlers/twitch-clip-url-resolver");
 
@@ -103,6 +101,13 @@ const playVideo = {
                 options="{ directoryOnly: true, filters: [], title: 'Select Video Folder'}"
             />
         </div>
+        <firebot-checkbox
+            ng-show="effect.videoType == 'Random From Folder'"
+            label="Include subfolders"
+            tooltip="Also pick from videos inside any subfolders of the selected folder."
+            model="effect.includeSubfolders"
+            style="margin: 10px 0 0 0;"
+        />
         <div ng-show="effect.videoType == 'YouTube Video'" class="input-group">
             <span class="input-group-addon">YouTube Url/ID</span>
             <input
@@ -391,18 +396,15 @@ const playVideo = {
 
         // Get random sound
         if (effect.videoType === "Random From Folder") {
-            let files = [];
+            let chosenFile = null;
             try {
-                files = await fs.readdir(effect.folder);
+                chosenFile = await getRandomFileInFolder(effect.folder, ["mp4", "webm", "ogv"], effect.includeSubfolders);
             } catch (err) {
                 logger.warn("Unable to read video folder", err);
             }
 
-            const filteredFiles = files.filter(i => (/\.(mp4|webm|ogv)$/i).test(i));
-            const chosenFile = filteredFiles[Math.floor(Math.random() * filteredFiles.length)];
-
-            if (filteredFiles.length > 0) {
-                data.filepath = path.join(effect.folder, chosenFile);
+            if (chosenFile != null) {
+                data.filepath = chosenFile;
                 data.videoType = "Local Video";
             } else {
                 logger.error('No video were found in the selected video folder.');

@@ -1,7 +1,5 @@
 "use strict";
 
-const fs = require("fs/promises");
-const path = require("path");
 
 const { HttpServerManager } = require("../../../server/http-server-manager");
 const { ResourceTokenManager } = require("../../resource-token-manager");
@@ -9,6 +7,7 @@ const { SettingsManager } = require("../../common/settings-manager");
 const mediaProcessor = require("../../common/handlers/mediaProcessor");
 const { EffectCategory } = require("../../../shared/effect-constants");
 const logger = require("../../logger-cache").LoggerCache.getLogger("Effects");
+const { getRandomFileInFolder } = require("../../utils");
 
 /**
  * The Show Image effect
@@ -58,6 +57,13 @@ const showImage = {
         <div ng-if="effect.imageType === 'folderRandom'" style="display: flex;flex-direction: row;align-items: center;">
             <file-chooser model="effect.folder" options="{ directoryOnly: true, filters: [], title: 'Select Image Folder'}"></file-chooser>
         </div>
+        <firebot-checkbox
+            ng-if="effect.imageType === 'folderRandom'"
+            label="Include subfolders"
+            tooltip="Also pick from images inside any subfolders of the selected folder."
+            model="effect.includeSubfolders"
+            style="margin: 10px 0 0 0;"
+        />
         <div ng-if="effect.imageType === 'local'" style="display: flex;flex-direction: row;align-items: center;">
             <file-chooser model="effect.file" options="{ filters: [{ name: 'Image', extensions: [ 'bmp', 'gif', 'jpg', 'jpeg', 'png', 'apng', 'svg', 'webp' ]}, { name: 'All Files', extensions: ['*']} ]}"></file-chooser>
         </div>
@@ -207,20 +213,23 @@ const showImage = {
         }
 
         if (effect.imageType === "folderRandom") {
-            let files = [];
+            let chosenFile = null;
             try {
-                files = await fs.readdir(effect.folder);
+                chosenFile = await getRandomFileInFolder(
+                    effect.folder,
+                    ["bmp", "gif", "jpg", "jpeg", "png", "apng", "svg", "webp"],
+                    effect.includeSubfolders
+                );
             } catch (err) {
                 logger.warn("Unable to read image folder", err);
             }
 
-            const filteredFiles = files.filter(i => /\.(bmp|gif|jpg|jpeg|png|apng|svg|webp)$/i.test(i));
+            if (chosenFile == null) {
+                logger.error("No images were found in the selected image folder.");
+                return false;
+            }
 
-            const chosenFile = filteredFiles[Math.floor(Math.random() * filteredFiles.length)];
-
-            const fullFilePath = path.join(effect.folder, chosenFile);
-
-            const resourceToken = ResourceTokenManager.storeResourcePath(fullFilePath, effect.length);
+            const resourceToken = ResourceTokenManager.storeResourcePath(chosenFile, effect.length);
 
             data.resourceToken = resourceToken;
         }

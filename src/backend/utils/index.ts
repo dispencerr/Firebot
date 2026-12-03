@@ -37,6 +37,10 @@ export {
 } from "./escape-reg-exp";
 
 export {
+    getRandomFileInFolder
+} from "./get-random-file-in-folder";
+
+export {
     getRandomInt
 } from "./get-random-int";
 

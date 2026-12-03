@@ -1,6 +1,3 @@
-import fs from "fs/promises";
-import path from "path";
-
 import type { FirebotAudioDevice } from "../../../types";
 
 import { HttpServerManager } from "../../../server/http-server-manager";
@@ -8,7 +5,7 @@ import { ResourceTokenManager } from "../../resource-token-manager";
 import { SettingsManager } from "../settings-manager";
 import frontendCommunicator from "../frontend-communicator";
 import { LoggerCache } from "../../logger-cache";
-import { wait, convertByteArrayJsonToByteArray } from "../../utils";
+import { wait, convertByteArrayJsonToByteArray, getRandomFileInFolder } from "../../utils";
 
 const logger = LoggerCache.getLogger("Sounds");
 
@@ -21,6 +18,7 @@ export async function playSound(soundData: {
     rawData?: Uint8Array | number[] | string;
     mimeType?: string;
     folder?: string;
+    includeSubfolders?: boolean;
     volume?: number;
     overlayInstance?: string;
     audioOutputDevice?: FirebotAudioDevice;
@@ -56,21 +54,23 @@ export async function playSound(soundData: {
 
     // Get random sound
     if (soundData.soundType === "folderRandom") {
-        let files: string[] = [];
+        let chosenFile: string | null = null;
         try {
-            files = await fs.readdir(soundData.folder);
+            chosenFile = await getRandomFileInFolder(
+                soundData.folder,
+                ["mp3", "ogg", "oga", "wav", "flac"],
+                soundData.includeSubfolders
+            );
         } catch (err) {
             logger.warn("Unable to read sound folder", err);
         }
 
-        const filteredFiles = files.filter(i => (/\.(mp3|ogg|oga|wav|flac)$/i).test(i));
-        if (filteredFiles.length === 0) {
+        if (chosenFile == null) {
             logger.error('No sounds were found in the select sound folder.');
             return true;
         }
 
-        const chosenFile = filteredFiles[Math.floor(Math.random() * filteredFiles.length)];
-        data.filepath = path.join(soundData.folder, chosenFile);
+        data.filepath = chosenFile;
     }
 
     // Set output device.

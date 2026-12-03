@@ -7,6 +7,7 @@ const model: EffectType<{
     volume: number;
     filepath: string;
     folder: string;
+    includeSubfolders: boolean;
     url: string;
     mimeType: string;
     rawData: string;
@@ -41,6 +42,12 @@ const model: EffectType<{
         <eos-container header="Sound" pad-top="true">
             <div ng-if="effect.soundType === 'folderRandom'">
                 <file-chooser model="effect.folder" options="{ directoryOnly: true, filters: [], title: 'Select Sound Folder'}"></file-chooser>
+                <firebot-checkbox
+                    label="Include subfolders"
+                    tooltip="Also pick from sounds inside any subfolders of the selected folder."
+                    model="effect.includeSubfolders"
+                    style="margin: 10px 0 0 0;"
+                />
             </div>
 
             <div ng-if="effect.soundType === 'local'">
@@ -138,6 +145,7 @@ const model: EffectType<{
             rawData: effect.rawData,
             mimeType: effect.mimeType,
             folder: effect.folder,
+            includeSubfolders: effect.includeSubfolders,
             volume: effect.volume,
             overlayInstance: effect.overlayInstance,
             audioOutputDevice: effect.audioOutputDevice,

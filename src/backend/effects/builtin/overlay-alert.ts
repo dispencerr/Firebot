@@ -2,8 +2,6 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
 /* eslint-disable @typescript-eslint/no-unsafe-call */
 
-import fs from "fs/promises";
-import path from "path";
 import escapeHTML from "escape-html";
 
 import type { EffectType, FirebotAudioDevice } from "../../../types";
@@ -13,7 +11,7 @@ import { ReplaceVariableManager } from "../../variables/replace-variable-manager
 import { ResourceTokenManager } from "../../resource-token-manager";
 import { SettingsManager } from "../../common/settings-manager";
 import { LoggerCache } from "../../logger-cache";
-import { wait } from "../../utils";
+import { wait, getRandomFileInFolder } from "../../utils";
 import { playSound } from "../../common/handlers/sound-handler";
 
 const logger = LoggerCache.getLogger("Effects");
@@ -25,8 +23,10 @@ interface OverlayAlertEffect {
     imageFile?: string;
     imageUrl?: string;
     imageFolder?: string;
+    imageIncludeSubfolders?: boolean;
     videoFile?: string;
     videoFolder?: string;
+    videoIncludeSubfolders?: boolean;
     // youtubeId?: string;
     // twitchClipUrl?: string;
     mediaScale?: number;
@@ -51,6 +51,7 @@ interface OverlayAlertEffect {
     soundFile?: string;
     soundUrl?: string;
     soundFolder?: string;
+    soundIncludeSubfolders?: boolean;
     soundVolume?: number;
     audioOutputDevice?: FirebotAudioDevice;
     duration?: number;
@@ -218,6 +219,12 @@ const effect: EffectType<OverlayAlertEffect> = {
                 />
                 <div ng-if="effect.imageSourceType === 'folderRandom'">
                     <file-chooser model="effect.imageFolder" options="{ directoryOnly: true, filters: [], title: 'Select Image Folder'}"></file-chooser>
+                    <firebot-checkbox
+                        label="Include subfolders"
+                        tooltip="Also pick from images inside any subfolders of the selected folder."
+                        model="effect.imageIncludeSubfolders"
+                        style="margin: 10px 0 0 0;"
+                    />
                 </div>
                 <div ng-if="effect.imageSourceType === 'local'">
                     <file-chooser model="effect.imageFile" options="{ filters: [{ name: 'Image', extensions: [ 'bmp', 'gif', 'jpg', 'jpeg', 'png', 'apng', 'svg', 'webp' ]}, { name: 'All Files', extensions: ['*']} ]}"></file-chooser>
@@ -238,6 +245,12 @@ const effect: EffectType<OverlayAlertEffect> = {
                 </div>
                 <div ng-if="effect.videoSourceType === 'folderRandom'">
                     <file-chooser model="effect.videoFolder" options="{ directoryOnly: true, filters: [], title: 'Select Video Folder'}"></file-chooser>
+                    <firebot-checkbox
+                        label="Include subfolders"
+                        tooltip="Also pick from videos inside any subfolders of the selected folder."
+                        model="effect.videoIncludeSubfolders"
+                        style="margin: 10px 0 0 0;"
+                    />
                 </div>
                 <!-- <div ng-if="effect.videoSourceType === 'youtube'">
                     <firebot-input input-title="YouTube URL/ID" model="effect.youtubeId" placeholder-text="Ex: AAYrZ69XA8c" />
@@ -351,6 +364,12 @@ const effect: EffectType<OverlayAlertEffect> = {
 
                 <div ng-if="effect.soundType === 'folderRandom'">
                     <file-chooser model="effect.soundFolder" options="{ directoryOnly: true, filters: [], title: 'Select Sound Folder'}"></file-chooser>
+                    <firebot-checkbox
+                        label="Include subfolders"
+                        tooltip="Also pick from sounds inside any subfolders of the selected folder."
+                        model="effect.soundIncludeSubfolders"
+                        style="margin: 10px 0 0 0;"
+                    />
                 </div>
 
                 <div ng-if="effect.soundType === 'local'">
@@ -726,14 +745,12 @@ const effect: EffectType<OverlayAlertEffect> = {
                 data.mediaResourceToken = ResourceTokenManager.storeResourcePath(effect.imageFile, 30);
             } else if (effect.imageSourceType === "folderRandom") {
                 try {
-                    const files = await fs.readdir(effect.imageFolder);
-                    const imageFiles = files.filter((f) => {
-                        const ext = path.extname(f).toLowerCase();
-                        return [".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".bmp", ".apng"].includes(ext);
-                    });
-                    if (imageFiles.length > 0) {
-                        const randomFile = imageFiles[Math.floor(Math.random() * imageFiles.length)];
-                        const fullPath = path.join(effect.imageFolder, randomFile);
+                    const fullPath = await getRandomFileInFolder(
+                        effect.imageFolder,
+                        [".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".bmp", ".apng"],
+                        effect.imageIncludeSubfolders
+                    );
+                    if (fullPath != null) {
                         data.mediaFilePath = fullPath;
                         data.mediaResourceToken = ResourceTokenManager.storeResourcePath(fullPath, 30);
                     } else {
@@ -752,14 +769,12 @@ const effect: EffectType<OverlayAlertEffect> = {
                 data.videoVolume = effect.muteVideo ? 0 : effect.videoVolume || 5;
             } else if (effect.videoSourceType === "folderRandom") {
                 try {
-                    const files = await fs.readdir(effect.videoFolder);
-                    const videoFiles = files.filter((f) => {
-                        const ext = path.extname(f).toLowerCase();
-                        return [".mp4", ".webm", ".ogv"].includes(ext);
-                    });
-                    if (videoFiles.length > 0) {
-                        const randomFile = videoFiles[Math.floor(Math.random() * videoFiles.length)];
-                        const fullPath = path.join(effect.videoFolder, randomFile);
+                    const fullPath = await getRandomFileInFolder(
+                        effect.videoFolder,
+                        [".mp4", ".webm", ".ogv"],
+                        effect.videoIncludeSubfolders
+                    );
+                    if (fullPath != null) {
                         data.mediaFilePath = fullPath;
                         data.mediaResourceToken = ResourceTokenManager.storeResourcePath(fullPath, 30);
                         data.videoVolume = effect.muteVideo ? 0 : effect.videoVolume || 5;
@@ -810,6 +825,7 @@ const effect: EffectType<OverlayAlertEffect> = {
                 filePath: effect.soundFile,
                 url: effect.soundUrl,
                 folder: effect.soundFolder,
+                includeSubfolders: effect.soundIncludeSubfolders,
                 volume: effect.soundVolume,
                 audioOutputDevice: effect.audioOutputDevice,
                 overlayInstance: data.overlayInstance,
